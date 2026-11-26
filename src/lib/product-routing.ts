@@ -2,7 +2,7 @@ import type { Actor } from "./privacy";
 
 /** Bench ownership by product family. Emails match seeded technician accounts. */
 export const PRODUCT_OWNERS = {
-  negar: "negar.qureshi@zann-lab.test",
+  negar: "negar.ghasemi@zann-lab.test",
   zoca: "zoca.bogdanovic@zann-lab.test",
   ned: "ned.bogdanovic@zann-lab.test",
 } as const;

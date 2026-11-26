@@ -17,7 +17,7 @@ async function main() {
       'ned.bogdanovic@zann-lab.test',
       'zoca.bogdanovic@zann-lab.test',
       'parneet.kaur@zann-lab.test',
-      'negar.qureshi@zann-lab.test'
+      'negar.ghasemi@zann-lab.test'
     )
     order by email
   `;
