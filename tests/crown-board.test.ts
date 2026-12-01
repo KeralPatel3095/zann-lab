@@ -7,6 +7,9 @@ import {
   firstCrownStep,
   intakeLabel,
   crownPathForCase,
+  crownPathLabels,
+  crownDueSortKey,
+  crownSheetDueKey,
   guessCrownPath,
   nextCrownStep,
   sheetIntakePath,
@@ -41,11 +44,19 @@ describe("crown and bridge schedule", () => {
 
   it("starts a digital case at designing and an impression at pouring", () => {
     expect(firstCrownStep("digital")).toBe("designing");
+    expect(crownPathLabels("digital")).toEqual(["Designing", "Streamline", "Finish"]);
+    expect(crownPathLabels("physical")).toEqual(["Pouring model", "Scanning", "Designing", "Streamline", "Finish"]);
     expect(nextCrownStep("digital", "designing")).toBe("sending");
-    expect(nextCrownStep("digital", "sending")).toBe("away");
+    expect(nextCrownStep("digital", "sending")).toBe("finish");
     expect(nextCrownStep("physical", "pouring")).toBe("scanning");
     expect(nextCrownStep("physical", "scanning")).toBe("designing");
     expect(nextCrownStep("physical", "done")).toBeNull();
+    expect(crownDueSortKey(new Date("2026-12-12T15:00:00Z"))).toBeLessThan(crownDueSortKey(new Date("2026-12-18T15:00:00Z")));
+    expect(crownDueSortKey(null)).toBeGreaterThan(crownDueSortKey(new Date("2026-12-12T15:00:00Z")));
+    expect(crownSheetDueKey("18 Nov", null)).toBe("2026-11-18");
+    expect(crownSheetDueKey("12/7/2026 by 2pm", null)).toBe("2026-12-07");
+    expect(crownSheetDueKey("Dec 3 by 10am", null) < crownSheetDueKey("4 Dec", null)).toBe(true);
+    expect(crownSheetDueKey("", null)).toBe("9999-99-99");
   });
 
   it("moves a sent case to finish when the sheet says it is back from Streamline", () => {

@@ -9,8 +9,8 @@ import {
   crownDayLabel,
   crownSchedule,
   crownStepDay,
+  crownPathLabels,
   crownStepLabels,
-  crownSteps,
   sheetIntakePath,
   shownCrownStep,
   type CrownStep,
@@ -34,11 +34,6 @@ export default async function CrownsPage({ searchParams }: { searchParams: Promi
       <header>
         <p className="lab-kicker">Zoca</p>
         <h1 className="mt-1 text-3xl">Crowns and bridges</h1>
-        <p className="mt-2 max-w-3xl text-sm">
-          Start case follows Digital or Impression on the tracker. A blank cell stays <span className="crown-new">(new)</span> until that column is filled.
-          Digital work starts at designing. An impression is poured and scanned on the day it arrives, then designed the next working day.
-          Both go to Streamline, and Zoca finishes the crown when it comes back.
-        </p>
       </header>
       <CrownTable title="New" rows={fresh} showOffice={showOffice} canRun={canRun} empty="No new crowns or bridges." />
       <CrownTable title="In production" rows={started} showOffice={showOffice} canRun={canRun} empty="No crowns or bridges have been started." />
@@ -86,6 +81,7 @@ function CrownTable({
             const fromSheet = sheetIntakePath(row.tracker_intake);
             const known = row.path || fromSheet || null;
             const step = row.step ? shownCrownStep(row.step, row.tracker_status) : null;
+            const linePath = row.path || (known === "physical" || known === "digital" ? known : null);
             const openStep = !row.step && known === "physical" ? "pouring" : !row.step && known === "digital" ? "designing" : null;
             return (
               <tr key={row.id} className="bench-zoca">
@@ -101,7 +97,7 @@ function CrownTable({
                 <td data-label="PAN"><PanMark value={row.pan_number} status={row.overall_status} /></td>
                 <td data-label="Type"><ProductMark name={row.case_type} /></td>
                 <td data-label="Path">{known === "physical" ? "Impression" : known === "digital" ? "Digital" : "—"}</td>
-                <td data-label="Step">{step ? <CrownPathLine path={row.path} current={step} /> : "Not started"}</td>
+                <td data-label="Step">{row.step && linePath ? <CrownPathLine path={linePath} current={step} /> : "Not started"}</td>
                 <td data-label="Production">
                   {step ? crownDayLabel(crownStepDay(step, schedule)) : openStep ? crownDayLabel(crownStepDay(openStep, schedule)) : `Design ${crownDayLabel(schedule.design)}`}
                   <span className="block text-xs text-zinc-500">Due {crownDayLabel(schedule.due)}</span>
@@ -122,17 +118,15 @@ function CrownTable({
   );
 }
 
-function CrownPathLine({ path, current }: { path: CrownListRow["path"]; current: CrownStep }) {
-  if (!path) return crownStepLabels[current];
-  const names = crownSteps(path).filter((step) => step !== "done" && step !== "away");
+function CrownPathLine({ path, current }: { path: "digital" | "physical"; current: CrownStep | null }) {
+  const names = crownPathLabels(path);
+  const currentLabel = !current ? "" : current === "away" || current === "sending" ? "Streamline" : current === "finish" ? "Finish" : crownStepLabels[current];
   return (
     <span>
-      {names.map((step, index) => (
-        <span key={step}>
+      {names.map((label, index) => (
+        <span key={label}>
           {index > 0 ? " → " : ""}
-          <span className={step === current || (current === "away" && step === "sending") || (current === "finish" && step === "finish") ? "font-semibold" : undefined}>
-            {step === "sending" ? "Streamline" : step === "finish" ? "Finish" : crownStepLabels[step]}
-          </span>
+          <span className={label === currentLabel ? "font-semibold" : undefined}>{label}</span>
         </span>
       ))}
     </span>

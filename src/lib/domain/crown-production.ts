@@ -1,4 +1,4 @@
-import { canRunCrownStep, caseIsZocaProduct, firstCrownStep, nextCrownStep, sheetIntakePath, shownCrownStep, type CrownPath, type CrownStep } from "../crown-board";
+import { canRunCrownStep, caseIsZocaProduct, crownSheetDueKey, firstCrownStep, nextCrownStep, sheetIntakePath, shownCrownStep, type CrownPath, type CrownStep } from "../crown-board";
 import { caseOnZocaCaseList } from "../product-routing";
 import { trackerStatusIsClosed } from "../labels";
 import { addCaseEvent, fail, runAs, type ActionResult } from "./common";
@@ -45,12 +45,11 @@ export async function listCrownCases(userId: string, showClinic: boolean) {
       left join clinic_accounts a on a.id = l.clinic_account_id
       where not c.historical
         and c.overall_status::text in ('in_production', 'ready_for_production', 'awaiting_quality_control', 'ready_for_dispatch', 'on_hold', 'rework_required')
-      order by c.received_at desc nulls last, c.case_number
+      order by c.requested_delivery_at asc nulls last, c.case_number
     `;
-    return hideClinic(
-      rows.filter((row) => caseIsZocaProduct(row.case_type) && !trackerStatusIsClosed(row.tracker_status) && row.step !== "done"),
-      showClinic,
-    );
+    const open = rows.filter((row) => caseIsZocaProduct(row.case_type) && !trackerStatusIsClosed(row.tracker_status) && row.step !== "done");
+    open.sort((left, right) => crownSheetDueKey(left.tracker_due, left.requested_delivery_at).localeCompare(crownSheetDueKey(right.tracker_due, right.requested_delivery_at)) || left.case_number.localeCompare(right.case_number, undefined, { numeric: true }));
+    return hideClinic(open, showClinic);
   });
 }
 

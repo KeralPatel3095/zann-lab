@@ -14,7 +14,7 @@ const links = [
   { href: "/due/week", label: "Week ahead", group: "primary" as const },
   { href: "/crowns", label: "Steps", group: "primary" as const, crownOnly: true },
   { href: "/nightguards", label: "Nightguards", group: "primary" as const, pourOnly: true },
-  { href: "/cases", label: "Cases", group: "primary" as const, hideForStefan: true, hideForNegar: true },
+  { href: "/cases", label: "Cases", group: "primary" as const, hideForStefan: true, hideForNegar: true, hideForZoca: true },
   { href: "/production", label: "Production", group: "primary" as const, productionOnly: true },
   { href: "/tasks", label: "My tasks", group: "floor" as const },
   { href: "/department", label: "Department", group: "floor" as const },
@@ -39,6 +39,7 @@ export async function Shell({ actor, children }: { actor: Actor; children: React
   const email = actor.email.trim().toLowerCase();
   const stefan = email === STEFAN_EMAIL;
   const negar = email === PRODUCT_OWNERS.negar;
+  const zoca = email === PRODUCT_OWNERS.zoca;
   const visible = links.filter(
     (link) =>
       (!link.backendOnly || backend) &&
@@ -49,7 +50,8 @@ export async function Shell({ actor, children }: { actor: Actor; children: React
       (!link.crownOnly || crowns) &&
       (!link.pourOnly || pouring) &&
       (!link.hideForStefan || !stefan) &&
-      (!link.hideForNegar || !negar),
+      (!link.hideForNegar || !negar) &&
+      (!link.hideForZoca || !zoca),
   ).map((link) => (stefan && link.href === "/nightguards" ? { ...link, label: "Cases" } : link));
   return (
     <div className="lab-app">

@@ -12,7 +12,7 @@ const crownDeskEmails = new Set([
 export type CrownPath = "digital" | "physical";
 export type CrownStep = "pouring" | "scanning" | "designing" | "sending" | "away" | "finish" | "done";
 
-const digitalSteps: CrownStep[] = ["designing", "sending", "away", "finish", "done"];
+const digitalSteps: CrownStep[] = ["designing", "sending", "finish", "done"];
 const physicalSteps: CrownStep[] = ["pouring", "scanning", "designing", "sending", "away", "finish", "done"];
 
 export const crownStepLabels: Record<CrownStep, string> = {
@@ -94,10 +94,60 @@ export function firstCrownStep(path: CrownPath): CrownStep {
 }
 
 export function nextCrownStep(path: CrownPath, step: CrownStep): CrownStep | null {
+  if (path === "digital" && step === "away") return "finish";
+  if (path === "digital" && (step === "pouring" || step === "scanning")) return "designing";
   const steps = crownSteps(path);
   const index = steps.indexOf(step);
   if (index < 0 || index >= steps.length - 1) return null;
   return steps[index + 1];
+}
+
+/** Steps drawn on the row. Streamline covers the time the case is away. */
+export function crownPathLabels(path: CrownPath) {
+  return crownSteps(path)
+    .filter((step) => step !== "done" && step !== "away")
+    .map((step) => (step === "sending" ? "Streamline" : step === "finish" ? "Finish" : crownStepLabels[step]));
+}
+
+export function crownDueSortKey(value: Date | string | null | undefined) {
+  if (!value) return Number.POSITIVE_INFINITY;
+  const time = value instanceof Date ? value.getTime() : new Date(value).getTime();
+  return Number.isNaN(time) ? Number.POSITIVE_INFINITY : time;
+}
+
+/** Calendar day used to order the steps list. Sheet text wins, then the saved due. */
+export function crownSheetDueKey(trackerDue: string | null | undefined, at: Date | string | null | undefined) {
+  const fromSheet = readSheetDue(trackerDue ?? "");
+  if (fromSheet) return fromSheet;
+  const time = crownDueSortKey(at);
+  if (!Number.isFinite(time)) return "9999-99-99";
+  return DateTime.fromMillis(time).setZone(LAB_ZONE).toISODate() ?? "9999-99-99";
+}
+
+function readSheetDue(raw: string) {
+  const text = raw.trim();
+  if (!text || text === "—") return null;
+  const numeric = text.match(/\b(\d{1,2})\/(\d{1,2})\/(\d{2,4})\b/);
+  if (numeric) {
+    const year = numeric[3].length === 2 ? 2000 + Number(numeric[3]) : Number(numeric[3]);
+    const parsed = DateTime.fromObject({ year, month: Number(numeric[1]), day: Number(numeric[2]) }, { zone: LAB_ZONE });
+    if (parsed.isValid) return parsed.toISODate();
+  }
+  const dayFirst = text.match(/\b(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]{3,9})\b/i);
+  if (dayFirst) {
+    const iso = namedDue(dayFirst[1], dayFirst[2]);
+    if (iso) return iso;
+  }
+  const monthFirst = text.match(/\b([A-Za-z]{3,9})\.?\s*(\d{1,2})(?:st|nd|rd|th)?(?!\d)/i);
+  if (!monthFirst) return null;
+  return namedDue(monthFirst[2], monthFirst[1]);
+}
+
+function namedDue(day: string, month: string) {
+  const parsed = DateTime.fromFormat(`${day} ${month} 2026`, "d LLL yyyy", { zone: LAB_ZONE });
+  if (parsed.isValid) return parsed.toISODate();
+  const long = DateTime.fromFormat(`${day} ${month} 2026`, "d LLLL yyyy", { zone: LAB_ZONE });
+  return long.isValid ? long.toISODate() : null;
 }
 
 /** The sheet status "back from Streamline" moves a sent case onto finishing. */
