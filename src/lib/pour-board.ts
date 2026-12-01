@@ -36,6 +36,18 @@ export function pourCaseIsDone(row: Pick<PourClock, "finished_at" | "scan_finish
   return Boolean(row.finished_at && !row.pour_started_at);
 }
 
+/** What Negar and Zoca see while Stefan works an impression. */
+export function impressionBenchLabel(row: Partial<PourClock> | null | undefined) {
+  if (!row) return "With Stefan";
+  if (pourCaseIsDone(row as PourClock)) return "Scanning done";
+  if (row.scan_started_at) return "Scanning";
+  if (row.articulate_finished_at) return "Articulated";
+  if (row.articulate_started_at) return "Articulating";
+  if (row.pour_finished_at) return "Poured";
+  if (row.pour_started_at || row.started_at) return "Pouring";
+  return "With Stefan";
+}
+
 export function nextPourMark(row: PourClock): { step: PourStepKey; edge: PourEdge; label: string } | null {
   if (pourCaseIsDone(row)) return null;
   for (const step of pourStepFields) {

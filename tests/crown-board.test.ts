@@ -5,6 +5,8 @@ import {
   crownSchedule,
   crownStepDay,
   firstCrownStep,
+  firstCrownStepForCase,
+  zocaStepAfterScan,
   intakeLabel,
   crownPathForCase,
   crownPathLabels,
@@ -50,6 +52,14 @@ describe("crown and bridge schedule", () => {
     expect(nextCrownStep("digital", "sending")).toBe("finish");
     expect(nextCrownStep("physical", "pouring")).toBe("scanning");
     expect(nextCrownStep("physical", "scanning")).toBe("designing");
+    expect(firstCrownStepForCase("physical", false)).toBe("pouring");
+    expect(firstCrownStepForCase("physical", true)).toBe("designing");
+    expect(firstCrownStepForCase("digital", true)).toBe("designing");
+    expect(zocaStepAfterScan("pouring", "physical", true)).toBe("designing");
+    expect(zocaStepAfterScan("scanning", "physical", true)).toBe("designing");
+    expect(zocaStepAfterScan("designing", "physical", true)).toBe("designing");
+    expect(zocaStepAfterScan("pouring", "physical", false)).toBe("pouring");
+    expect(zocaStepAfterScan(null, "physical", true)).toBeNull();
     expect(nextCrownStep("physical", "done")).toBeNull();
     expect(crownDueSortKey(new Date("2026-12-12T15:00:00Z"))).toBeLessThan(crownDueSortKey(new Date("2026-12-18T15:00:00Z")));
     expect(crownDueSortKey(null)).toBeGreaterThan(crownDueSortKey(new Date("2026-12-12T15:00:00Z")));

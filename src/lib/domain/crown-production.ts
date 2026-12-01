@@ -1,4 +1,5 @@
-import { canRunCrownStep, caseIsZocaProduct, crownSheetDueKey, firstCrownStep, nextCrownStep, sheetIntakePath, shownCrownStep, type CrownPath, type CrownStep } from "../crown-board";
+import { canRunCrownStep, caseIsZocaProduct, crownSheetDueKey, firstCrownStepForCase, nextCrownStep, sheetIntakePath, shownCrownStep, zocaStepAfterScan, type CrownPath, type CrownStep } from "../crown-board";
+import { pourCaseIsDone } from "../pour-board";
 import { caseOnZocaCaseList } from "../product-routing";
 import { trackerStatusIsClosed } from "../labels";
 import { addCaseEvent, fail, runAs, type ActionResult } from "./common";
@@ -22,6 +23,14 @@ export type CrownListRow = {
   path: CrownPath | null;
   step: CrownStep | null;
   started_at: Date | null;
+  pour_started_at: Date | null;
+  pour_finished_at: Date | null;
+  articulate_started_at: Date | null;
+  articulate_finished_at: Date | null;
+  scan_started_at: Date | null;
+  scan_finished_at: Date | null;
+  pour_case_started_at: Date | null;
+  pour_case_finished_at: Date | null;
 };
 
 const openStatuses = ["in_production", "ready_for_production", "awaiting_quality_control", "ready_for_dispatch", "on_hold", "rework_required"];
@@ -38,9 +47,14 @@ export async function listCrownCases(userId: string, showClinic: boolean) {
              c.overall_status::text as overall_status, c.tracker_status, c.tracker_due,
              c.received_at, c.requested_delivery_at, c.dentist_code, c.tracker_intake,
              a.clinic_name,
-             p.path, p.step, p.started_at
+             p.path, p.step, p.started_at,
+             pour.pour_started_at, pour.pour_finished_at,
+             pour.articulate_started_at, pour.articulate_finished_at,
+             pour.scan_started_at, pour.scan_finished_at,
+             pour.started_at as pour_case_started_at, pour.finished_at as pour_case_finished_at
       from cases c
       left join crown_production p on p.case_id = c.id
+      left join nightguard_pour_times pour on pour.case_id = c.id
       left join case_clinic_links l on l.case_id = c.id
       left join clinic_accounts a on a.id = l.clinic_account_id
       where not c.historical
@@ -79,7 +93,11 @@ export async function startCrownCase(userId: string, caseId: string, path: Crown
       }
       const [existing] = await tx<{ case_id: string }[]>`select case_id from crown_production where case_id = ${caseId}`;
       if (existing) return { ok: false, message: "This case is already started." };
-      const step = firstCrownStep(path);
+      const scanFinished = path === "physical" && await impressionScanFinished(tx, caseId);
+      if (path === "physical" && !scanFinished) {
+        return { ok: false, message: "Stefan has not finished scanning this impression." };
+      }
+      const step = firstCrownStepForCase(path, scanFinished);
       await tx`
         insert into crown_production (case_id, path, step)
         values (${caseId}, ${path}, ${step})
@@ -104,7 +122,9 @@ export async function advanceCrownCase(userId: string, caseId: string): Promise<
         select path, step from crown_production where case_id = ${caseId}
       `;
       if (!current) return { ok: false, message: "Start the case first." };
-      const shown = shownCrownStep(current.step, row.tracker_status);
+      const scanFinished = current.path === "physical" && await impressionScanFinished(tx, caseId);
+      const step = zocaStepAfterScan(current.step, current.path, scanFinished) ?? current.step;
+      const shown = shownCrownStep(step, row.tracker_status);
       const next = nextCrownStep(current.path, shown);
       if (!next) return { ok: false, message: "This case is already finished." };
       await tx`
@@ -118,6 +138,19 @@ export async function advanceCrownCase(userId: string, caseId: string): Promise<
   } catch (error) {
     return fail(error);
   }
+}
+
+async function impressionScanFinished(tx: Tx, caseId: string) {
+  const [row] = await tx<{ scan_finished_at: Date | null; finished_at: Date | null; pour_started_at: Date | null }[]>`
+    select scan_finished_at, finished_at, pour_started_at
+    from nightguard_pour_times
+    where case_id = ${caseId}
+  `;
+  return pourCaseIsDone({
+    scan_finished_at: row?.scan_finished_at ?? null,
+    finished_at: row?.finished_at ?? null,
+    pour_started_at: row?.pour_started_at ?? null,
+  });
 }
 
 export async function crownProgress(userId: string, caseId: string) {

@@ -9,6 +9,8 @@ import { listCasesDueBetween } from "@/lib/domain/reports";
 import { EARLY_FINISH_DAYS, operationalDueAt } from "@/lib/office-rules";
 import { canViewClinicIdentity } from "@/lib/privacy";
 import { belongsOnFinishToday, dueSheetLabel, LAB_ZONE, weekAheadWindow, workDayBeforeDue } from "@/lib/scheduling/calendar";
+import { ScanMark } from "@/components/scan-mark";
+import { pourClocksForCases } from "@/lib/domain/pour-times";
 import { intakeLabel } from "@/lib/crown-board";
 import { benchRowClass, PRODUCT_OWNERS } from "@/lib/product-routing";
 
@@ -22,6 +24,7 @@ export default async function DueWeekPage({ searchParams }: { searchParams: Prom
   const dueStart = start.plus({ days: 1 }).toISODate() ?? "";
   const dueEnd = end.plus({ days: 4 + EARLY_FINISH_DAYS }).toISODate() ?? "";
   const found = await listCasesDueBetween(actor.id, dueStart, dueEnd);
+  const scanClocks = await pourClocksForCases(actor.id, found.map((row) => row.id));
   const rows = found.filter((row) => {
     if (!row.requested_delivery_at) return false;
     const opDue = operationalDueAt(row.requested_delivery_at, row.dentist_code);
@@ -76,6 +79,7 @@ export default async function DueWeekPage({ searchParams }: { searchParams: Prom
                   <th>PAN</th>
                   <th>Type</th>
                   <th>Digital / Impression</th>
+                  <th>Scan</th>
                   <th>Due</th>
                   <th>Status</th>
                   {finishOwn ? <th></th> : null}
@@ -90,6 +94,7 @@ export default async function DueWeekPage({ searchParams }: { searchParams: Prom
                     <td data-label="PAN"><PanMark value={row.pan_number} status={row.overall_status} /></td>
                     <td data-label="Type"><ProductMark name={row.case_type} /></td>
                     <td data-label="Digital / Impression">{intakeLabel(row.tracker_intake)}</td>
+                    <td data-label="Scan"><ScanMark intake={row.tracker_intake} clock={scanClocks.get(row.id)} /></td>
                     <td data-label="Due">{dueSheetLabel(row.tracker_due, row.requested_delivery_at)}</td>
                     <td data-label="Status"><StatusPill value={row.overall_status} trackerStatus={row.tracker_status} /></td>
                     {finishOwn ? (

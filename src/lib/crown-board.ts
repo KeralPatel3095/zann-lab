@@ -93,6 +93,19 @@ export function firstCrownStep(path: CrownPath): CrownStep {
   return crownSteps(path)[0];
 }
 
+/** Stefan finishes the scan before Zoca designs an impression. */
+export function firstCrownStepForCase(path: CrownPath, scanFinished: boolean): CrownStep {
+  if (path === "physical" && scanFinished) return "designing";
+  return firstCrownStep(path);
+}
+
+/** A finished scan moves an impression crown from pouring or scanning onto designing. */
+export function zocaStepAfterScan(step: CrownStep | null, path: CrownPath | "" | null, scanFinished: boolean): CrownStep | null {
+  if (path !== "physical" || !scanFinished || !step) return step;
+  if (step === "pouring" || step === "scanning") return "designing";
+  return step;
+}
+
 export function nextCrownStep(path: CrownPath, step: CrownStep): CrownStep | null {
   if (path === "digital" && step === "away") return "finish";
   if (path === "digital" && (step === "pouring" || step === "scanning")) return "designing";

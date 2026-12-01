@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { caseIsNightguard, caseOnStefanFeed, groupPoursByFinishDay, nextPourMark, pourCaseIsDone, pourDurationLabel, pourWorkMinutes, type PourClock } from "../src/lib/pour-board";
+import { caseIsNightguard, caseOnStefanFeed, groupPoursByFinishDay, impressionBenchLabel, nextPourMark, pourCaseIsDone, pourDurationLabel, pourWorkMinutes, type PourClock } from "../src/lib/pour-board";
 
 describe("nightguard pour timing", () => {
   it("treats nightguards as Stefan's cases", () => {
@@ -70,5 +70,48 @@ describe("nightguard pour timing", () => {
     expect(pourWorkMinutes(finished)).toBe(49);
     expect(pourCaseIsDone({ ...blank, finished_at: new Date(), pour_started_at: null })).toBe(true);
     expect(nextPourMark({ ...blank, finished_at: new Date(), pour_started_at: null })).toBeNull();
+  });
+
+  it("tells Negar and Zoca where Stefan left the impression", () => {
+    const blank: PourClock = {
+      pour_started_at: null,
+      pour_finished_at: null,
+      articulate_started_at: null,
+      articulate_finished_at: null,
+      scan_started_at: null,
+      scan_finished_at: null,
+      started_at: null,
+      finished_at: null,
+    };
+    expect(impressionBenchLabel(null)).toBe("With Stefan");
+    expect(impressionBenchLabel({ ...blank, pour_started_at: new Date() })).toBe("Pouring");
+    expect(impressionBenchLabel({ ...blank, pour_started_at: new Date(), pour_finished_at: new Date() })).toBe("Poured");
+    expect(impressionBenchLabel({
+      ...blank,
+      pour_started_at: new Date(),
+      pour_finished_at: new Date(),
+      articulate_started_at: new Date(),
+    })).toBe("Articulating");
+    expect(impressionBenchLabel({
+      ...blank,
+      pour_started_at: new Date(),
+      pour_finished_at: new Date(),
+      articulate_started_at: new Date(),
+      articulate_finished_at: new Date(),
+    })).toBe("Articulated");
+    expect(impressionBenchLabel({
+      ...blank,
+      pour_started_at: new Date(),
+      pour_finished_at: new Date(),
+      articulate_started_at: new Date(),
+      articulate_finished_at: new Date(),
+      scan_started_at: new Date(),
+    })).toBe("Scanning");
+    expect(impressionBenchLabel({
+      ...blank,
+      pour_started_at: new Date(),
+      scan_finished_at: new Date(),
+      finished_at: new Date(),
+    })).toBe("Scanning done");
   });
 });

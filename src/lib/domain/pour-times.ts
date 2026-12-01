@@ -25,6 +25,19 @@ export type PourCaseRow = {
 
 const openStatuses = ["in_production", "ready_for_production", "awaiting_quality_control", "ready_for_dispatch", "on_hold", "rework_required"];
 
+export async function pourClocksForCases(userId: string, caseIds: string[]) {
+  if (caseIds.length === 0) return new Map<string, PourClock>();
+  return runAs(userId, async (tx) => {
+    const rows = await tx<(PourClock & { case_id: string })[]>`
+      select case_id, pour_started_at, pour_finished_at, articulate_started_at, articulate_finished_at,
+             scan_started_at, scan_finished_at, started_at, finished_at
+      from nightguard_pour_times
+      where case_id::text in ${tx(caseIds)}
+    `;
+    return new Map(rows.map((row) => [row.case_id, row]));
+  });
+}
+
 export async function listPourCases(userId: string) {
   return runAs(userId, async (tx, actor) => {
     if (!canSeePourReport(actor)) return [];

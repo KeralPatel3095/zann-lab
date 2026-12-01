@@ -7,10 +7,12 @@ import { SubmitButton } from "@/components/submit-button";
 import { requireActorPage } from "@/lib/auth/current";
 import { benchFinishForCase } from "@/lib/domain/bench-finish";
 import { crownProgress } from "@/lib/domain/crown-production";
+import { pourClocksForCases } from "@/lib/domain/pour-times";
 import { getCase } from "@/lib/domain/cases";
 import { formatStamp } from "@/lib/format";
 import { canViewClinicIdentity } from "@/lib/privacy";
-import { caseIsZocaProduct, crownDayLabel, crownSchedule, crownStepLabels, intakeLabel, shownCrownStep } from "@/lib/crown-board";
+import { ScanMark } from "@/components/scan-mark";
+import { caseIsZocaProduct, crownDayLabel, crownSchedule, crownStepLabels, intakeLabel, sheetIntakePath, shownCrownStep } from "@/lib/crown-board";
 import { deliveryAction, dispatchAction, holdCaseAction, missingInfoAction, releaseCaseAction, resumeCaseAction } from "@/server/actions";
 
 export default async function CasePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ notice?: string }> }) {
@@ -22,6 +24,7 @@ export default async function CasePage({ params, searchParams }: { params: Promi
   const record = detail.case;
   const bench = await benchFinishForCase(actor.id, id);
   const crown = caseIsZocaProduct(record.caseType) ? await crownProgress(actor.id, id) : null;
+  const scanClock = sheetIntakePath(detail.trackerIntake) === "physical" ? (await pourClocksForCases(actor.id, [id])).get(id) : null;
   const crownPlan = caseIsZocaProduct(record.caseType) ? crownSchedule(record.receivedAt) : null;
   const showFinish = canMarkBenchFinish(actor) && caseIsNegarProduct(record.caseType) && record.overallStatus === "in_production" && !record.historical && !bench;
   const desk = true;
@@ -59,6 +62,7 @@ export default async function CasePage({ params, searchParams }: { params: Promi
       <section className="grid gap-2 rounded-xl border border-zinc-200 bg-white p-4 md:grid-cols-3">
         <p className="flex items-center gap-2">Type: <ProductMark name={record.caseType} /></p>
         <p>Digital / Impression: {intakeLabel(detail.trackerIntake)}</p>
+        {sheetIntakePath(detail.trackerIntake) === "physical" ? <p>Scan: <ScanMark intake={detail.trackerIntake} clock={scanClock} /></p> : null}
         <p>Received: {formatStamp(record.receivedAt)}</p>
         <p>Requested delivery: {formatStamp(record.requestedDeliveryAt)}</p>
         <p>Projected completion: {formatStamp(record.projectedCompletionAt)}</p>
