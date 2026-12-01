@@ -13,6 +13,7 @@ const staffLogins = [
   { email: "zoca.bogdanovic@zann-lab.test", password: "ZocaBogdanovic@nov" },
   { email: "parneet.kaur@zann-lab.test", password: "ParneetKaur@sept" },
   { email: "negar.ghasemi@zann-lab.test", password: "NegarGhasemi@sept" },
+  { email: "stefan.milisic@zann-lab.test", password: "StefanMilisic@nov" },
 ];
 
 export function LoginForm({ seedPassword }: { seedPassword: string }) {

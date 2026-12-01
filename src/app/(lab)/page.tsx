@@ -11,7 +11,8 @@ import { listFinishedBoard, listMyFinishesToday } from "@/lib/domain/bench-finis
 import { todayBoard } from "@/lib/domain/reports";
 import { canViewClinicIdentity } from "@/lib/privacy";
 import { dueSheetLabel, LAB_ZONE } from "@/lib/scheduling/calendar";
-import { benchRowClass } from "@/lib/product-routing";
+import { intakeLabel } from "@/lib/crown-board";
+import { benchRowClass, PRODUCT_OWNERS } from "@/lib/product-routing";
 
 export default async function HomePage({ searchParams }: { searchParams: Promise<{ notice?: string }> }) {
   const actor = await requireActorPage();
@@ -41,7 +42,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           <a href="#finish-today">Finish today <strong>{data.finishToday.length}</strong></a>
           {finishOwn ? <a href="#finished-today">You finished <strong>{myFinished.length}</strong></a> : null}
           {finishedBoard ? <a href="#finished-by-negar">Finished by Negar <strong>{finishedBoard.length}</strong></a> : null}
-          <Link href="/cases">Open cases</Link>
+          {actor.email.trim().toLowerCase() === PRODUCT_OWNERS.negar ? null : <Link href="/cases">Open cases</Link>}
         </nav>
         <p className="mt-3 text-sm">
           <span className="lab-count text-3xl font-semibold text-[#545658]">{data.inLab}</span>
@@ -79,6 +80,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                 <th>Patient</th>
                 <th>PAN</th>
                 <th>Type</th>
+                <th>Digital / Impression</th>
                 <th>Due</th>
                 <th>Status</th>
                 {finishOwn ? <th></th> : null}
@@ -93,6 +95,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                     <td data-label="Patient">{row.patient_name}</td>
                     <td data-label="PAN"><PanMark value={row.pan_number} status={row.overall_status} /></td>
                     <td data-label="Type"><ProductMark name={row.case_type} /></td>
+                    <td data-label="Digital / Impression">{intakeLabel(row.tracker_intake)}</td>
                     <td data-label="Due">{dueSheetLabel(row.tracker_due, row.requested_delivery_at)}</td>
                     <td data-label="Status"><StatusPill value={row.overall_status} trackerStatus={row.tracker_status} /></td>
                     {finishOwn ? (

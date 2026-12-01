@@ -9,7 +9,8 @@ import { listCasesDueBetween } from "@/lib/domain/reports";
 import { EARLY_FINISH_DAYS, operationalDueAt } from "@/lib/office-rules";
 import { canViewClinicIdentity } from "@/lib/privacy";
 import { belongsOnFinishToday, dueSheetLabel, LAB_ZONE, weekAheadWindow, workDayBeforeDue } from "@/lib/scheduling/calendar";
-import { benchRowClass } from "@/lib/product-routing";
+import { intakeLabel } from "@/lib/crown-board";
+import { benchRowClass, PRODUCT_OWNERS } from "@/lib/product-routing";
 
 export default async function DueWeekPage({ searchParams }: { searchParams: Promise<{ notice?: string }> }) {
   const actor = await requireActorPage();
@@ -58,7 +59,7 @@ export default async function DueWeekPage({ searchParams }: { searchParams: Prom
         <p className="lab-kicker mt-3">Coming up</p>
         <h1 className="mt-1 text-3xl">Week ahead</h1>
       </header>
-      {[...groups.entries()].map(([day, cases]) => {
+      {[...groups.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([day, cases]) => {
         const heading = day === "none" ? "No due date" : DateTime.fromISO(day, { zone: LAB_ZONE }).toFormat("cccc d LLLL");
         return (
           <section key={day} className="lab-card lab-sheet">
@@ -74,6 +75,7 @@ export default async function DueWeekPage({ searchParams }: { searchParams: Prom
                   <th>Patient</th>
                   <th>PAN</th>
                   <th>Type</th>
+                  <th>Digital / Impression</th>
                   <th>Due</th>
                   <th>Status</th>
                   {finishOwn ? <th></th> : null}
@@ -87,6 +89,7 @@ export default async function DueWeekPage({ searchParams }: { searchParams: Prom
                     <td data-label="Patient">{row.patient_name}</td>
                     <td data-label="PAN"><PanMark value={row.pan_number} status={row.overall_status} /></td>
                     <td data-label="Type"><ProductMark name={row.case_type} /></td>
+                    <td data-label="Digital / Impression">{intakeLabel(row.tracker_intake)}</td>
                     <td data-label="Due">{dueSheetLabel(row.tracker_due, row.requested_delivery_at)}</td>
                     <td data-label="Status"><StatusPill value={row.overall_status} trackerStatus={row.tracker_status} /></td>
                     {finishOwn ? (
@@ -102,7 +105,7 @@ export default async function DueWeekPage({ searchParams }: { searchParams: Prom
         );
       })}
       {rows.length === 0 ? <p className="lab-card p-4 text-sm">No cases on these days.</p> : null}
-      <p className="text-sm"><Link className="text-teal-800" href="/cases">Open cases</Link></p>
+      {actor.email.trim().toLowerCase() === PRODUCT_OWNERS.negar ? null : <p className="text-sm"><Link className="text-teal-800" href="/cases">Open cases</Link></p>}
     </div>
   );
 }

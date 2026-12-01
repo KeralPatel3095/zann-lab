@@ -41,4 +41,20 @@ describe("case tracker workbook", () => {
     expect(officeCode("Harbourview Dental")).toBe(officeCode("harbourview dental"));
     expect(officeCode("Harbourview Dental")).not.toContain("harbourview");
   });
+
+  it("reads Digital/Impression without moving status or the due date", async () => {
+    const book = new ExcelJS.Workbook();
+    const november = book.addWorksheet("November");
+    november.addRow(["Case Number", "Patient Name", "Dental Office", "Pan Number", "Case Type", "Digital/Impression", "Status", "Due Date", "Notes"]);
+    november.addRow([45001, "Ada Sample", "Harbourview Dental", "PAN-1", "Crown", "Digital", "In Lab", "Nov 30", ""]);
+    november.addRow([45002, "Ben Sample", "Harbourview Dental", "PAN-2", "Crown", "Impression", "In Lab", "Dec 2", ""]);
+    november.addRow([45003, "Cara Sample", "Harbourview Dental", "PAN-3", "Bridge", "", "Packing", "Dec 4", "Shade"]);
+    const parsed = await parseTrackerWorkbook(Buffer.from(await book.xlsx.writeBuffer()));
+    const digital = parsed.cases.find((row) => row.caseNumber === "45001");
+    const impression = parsed.cases.find((row) => row.caseNumber === "45002");
+    const blank = parsed.cases.find((row) => row.caseNumber === "45003");
+    expect(digital).toMatchObject({ intake: "digital", status: "In Lab", dueOn: "2026-11-30" });
+    expect(impression).toMatchObject({ intake: "physical", status: "In Lab", dueOn: "2026-12-02" });
+    expect(blank).toMatchObject({ intake: "", status: "Packing", notes: "Shade", dueOn: "2026-12-04" });
+  });
 });

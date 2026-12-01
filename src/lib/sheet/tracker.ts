@@ -1,6 +1,7 @@
 import { createHash } from "crypto";
 import ExcelJS from "exceljs";
 import { DateTime } from "luxon";
+import { sheetIntakePath } from "../crown-board";
 import { LAB_ZONE } from "../scheduling/calendar";
 
 export type TrackerCase = {
@@ -13,6 +14,7 @@ export type TrackerCase = {
   dueRaw: string;
   dueOn: string | null;
   notes: string;
+  intake: "" | "digital" | "physical";
   receivedOn: string | null;
   fingerprint: string;
 };
@@ -74,6 +76,7 @@ function readCases(sheet: ExcelJS.Worksheet) {
     const status = clip(cellText(row.getCell(header.status).value), 80);
     const dueCell = row.getCell(header.due).value;
     const notes = clip(cellText(row.getCell(header.notes).value), 2000);
+    const intake = header.intake ? sheetIntakePath(cellText(row.getCell(header.intake).value)) : "";
     const caseCell = row.getCell(header.caseNumber).value;
     if (!patient && !office && !pan && !caseType && !status && !notes) {
       const section = dateOnly(caseCell);
@@ -95,6 +98,7 @@ function readCases(sheet: ExcelJS.Worksheet) {
       dueRaw,
       dueOn,
       notes: scrubOffice(notes, office),
+      intake,
       receivedOn,
     };
     rows.push({ ...record, fingerprint: fingerprint(record) });
@@ -131,27 +135,44 @@ function findHeader(sheet: ExcelJS.Worksheet) {
   const limit = Math.min(sheet.rowCount, 8);
   for (let rowNumber = 1; rowNumber <= limit; rowNumber += 1) {
     const row = sheet.getRow(rowNumber);
-    for (let column = 1; column <= Math.min(sheet.columnCount, 20); column += 1) {
-      if (cellText(row.getCell(column).value).toLowerCase() !== "patient name") continue;
-      return {
-        row: rowNumber,
-        caseNumber: Math.max(1, column - 1),
-        patient: column,
-        office: column + 1,
-        pan: column + 2,
-        type: column + 3,
-        status: column + 4,
-        due: column + 5,
-        notes: column + 6,
-      };
+    const columns = new Map<string, number>();
+    const last = Math.min(Math.max(sheet.columnCount, 1), 24);
+    for (let column = 1; column <= last; column += 1) {
+      const key = headerKey(cellText(row.getCell(column).value));
+      if (key && !columns.has(key)) columns.set(key, column);
     }
+    const patient = columns.get("patient name");
+    if (!patient) continue;
+    const at = (names: string[], fallback: number) => {
+      for (const name of names) {
+        const found = columns.get(name);
+        if (found) return found;
+      }
+      return fallback;
+    };
+    return {
+      row: rowNumber,
+      caseNumber: at(["case number", "case #", "case no", "case"], Math.max(1, patient - 1)),
+      patient,
+      office: at(["dental office", "office", "clinic"], patient + 1),
+      pan: at(["pan number", "pan", "pan #"], patient + 2),
+      type: at(["case type", "type"], patient + 3),
+      intake: columns.get("digital/impression") ?? columns.get("impression/digital") ?? 0,
+      status: at(["status"], patient + 4),
+      due: at(["due date", "due", "sheet due"], patient + 5),
+      notes: at(["notes", "note"], patient + 6),
+    };
   }
   return null;
 }
 
+function headerKey(value: string) {
+  return value.trim().toLowerCase().replace(/\s*\/\s*/g, "/").replace(/\s+/g, " ");
+}
+
 function fingerprint(row: Omit<TrackerCase, "fingerprint">) {
   return createHash("sha1")
-    .update([row.caseNumber, row.patientName, row.officeName, row.panNumber, row.caseType, row.status, row.dueOn ?? "", row.dueRaw, row.notes, row.receivedOn ?? ""].join("\u001f"))
+    .update([row.caseNumber, row.patientName, row.officeName, row.panNumber, row.caseType, row.intake, row.status, row.dueOn ?? "", row.dueRaw, row.notes, row.receivedOn ?? ""].join("\u001f"))
     .digest("hex");
 }
 

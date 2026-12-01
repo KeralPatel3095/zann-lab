@@ -37,7 +37,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
           <div className="mt-3 grid gap-2">
             {rows.map((task) => (
               <Link key={`${title}-${task.id}`} href={`/tasks/${task.id}`} className="grid gap-1 rounded-md border border-zinc-200 p-3 text-sm md:grid-cols-[1fr_auto]">
-                <span className="flex flex-wrap items-center gap-2">{task.case_number} · {task.dentist_code} · {task.patient_name} · <PanMark value={task.pan_number} status={task.overall_status} /> <ProductMark name={task.case_type} /></span>
+                <span className="flex flex-wrap items-center gap-2">{task.case_number} · {task.patient_name} · <PanMark value={task.pan_number} status={task.overall_status} /> <ProductMark name={task.case_type} /></span>
                 <span>{task.title} · {task.department_name} · {formatStamp(task.labor_due_at)} · <StatusPill value={task.task_status} kind="task" /></span>
               </Link>
             ))}

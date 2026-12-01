@@ -15,7 +15,8 @@ import {
   setting,
   type ActionResult,
 } from "./common";
-import { ownerEmailForCaseType } from "../product-routing";
+import { ownerEmailForCaseType, PRODUCT_OWNERS } from "../product-routing";
+import { STEFAN_EMAIL } from "../pour-board";
 import { loadTechnicians, rescheduleCase } from "./schedule";
 
 export type UnitInput = {
@@ -405,6 +406,9 @@ export async function listCases(userId: string, filters: { q?: string; status?: 
     const caseType = filters.caseType?.trim() || null;
     const indicator = filters.indicator?.trim() || null;
     const openOnly = !term && !status && !indicator && !caseType;
+    const zocaOnly = actor.email.trim().toLowerCase() === PRODUCT_OWNERS.zoca;
+    const stefanOnly = actor.email.trim().toLowerCase() === STEFAN_EMAIL;
+    const nedOnly = actor.email.trim().toLowerCase() === PRODUCT_OWNERS.ned;
     const rows = await tx<{
       id: string;
       case_number: string;
@@ -412,6 +416,7 @@ export async function listCases(userId: string, filters: { q?: string; status?: 
       patient_name: string;
       pan_number: string;
       case_type: string;
+      prescription: string;
       received_at: Date | null;
       requested_delivery_at: Date | null;
       projected_completion_at: Date | null;
@@ -422,22 +427,54 @@ export async function listCases(userId: string, filters: { q?: string; status?: 
       schedule_feasible: boolean;
       tracker_status: string;
       tracker_due: string;
+      tracker_intake: string;
       clinic_name: string | null;
       dentist_name: string | null;
+      crown_started_at: Date | null;
+      pour_started_at: Date | null;
+      pour_finished_at: Date | null;
     }[]>`
       select cases.id, cases.case_number, cases.dentist_code, cases.patient_name, cases.pan_number, cases.case_type,
+             cases.prescription,
              cases.received_at, cases.requested_delivery_at, cases.projected_completion_at, cases.priority::text as priority,
              cases.overall_status::text as overall_status, cases.dispatch_status::text as dispatch_status,
-             cases.deadline_indicator::text as deadline_indicator, cases.schedule_feasible, cases.tracker_status, cases.tracker_due,
-             clinic_account.clinic_name, clinic_account.dentist_name
+             cases.deadline_indicator::text as deadline_indicator, cases.schedule_feasible, cases.tracker_status, cases.tracker_due, cases.tracker_intake,
+             clinic_account.clinic_name, clinic_account.dentist_name,
+             crown_start.started_at as crown_started_at,
+             pour.started_at as pour_started_at,
+             pour.finished_at as pour_finished_at
       from cases
       left join case_clinic_links clinic_link on clinic_link.case_id = cases.id
       left join clinic_accounts clinic_account on clinic_account.id = clinic_link.clinic_account_id
+      left join crown_production crown_start on crown_start.case_id = cases.id
+      left join nightguard_pour_times pour on pour.case_id = cases.id
       where (${term}::text is null or cases.case_number ilike ${term} or cases.pan_number ilike ${term} or cases.dentist_code ilike ${term}
              or cases.patient_name ilike ${term} or cases.case_type ilike ${term} or clinic_account.clinic_name ilike ${term})
         and (${status}::text is null or cases.overall_status::text = ${status})
         and (${caseType}::text is null or cases.case_type = ${caseType})
         and (${indicator}::text is null or cases.deadline_indicator::text = ${indicator})
+        and (
+          ${zocaOnly} = false
+          or (
+            cases.case_type !~* 'pro[[:space:]-]*form'
+            and (
+              cases.case_type ~* 'implant'
+              or (
+                cases.case_type !~* 'gold[[:space:]]*crown'
+                and (cases.case_type ~* 'crown' or cases.case_type ~* 'bridge')
+              )
+            )
+          )
+        )
+        and (
+          ${stefanOnly} = false
+          or cases.tracker_intake = 'physical'
+        )
+        and (
+          ${nedOnly} = false
+          or cases.case_type ~* 'implant'
+          or cases.case_type ~* 'denture'
+        )
         and (
           ${openOnly} = false
           or (
@@ -460,6 +497,28 @@ export async function listCases(userId: string, filters: { q?: string; status?: 
         and (${status}::text is null or cases.overall_status::text = ${status})
         and (${caseType}::text is null or cases.case_type = ${caseType})
         and (${indicator}::text is null or cases.deadline_indicator::text = ${indicator})
+        and (
+          ${zocaOnly} = false
+          or (
+            cases.case_type !~* 'pro[[:space:]-]*form'
+            and (
+              cases.case_type ~* 'implant'
+              or (
+                cases.case_type !~* 'gold[[:space:]]*crown'
+                and (cases.case_type ~* 'crown' or cases.case_type ~* 'bridge')
+              )
+            )
+          )
+        )
+        and (
+          ${stefanOnly} = false
+          or cases.tracker_intake = 'physical'
+        )
+        and (
+          ${nedOnly} = false
+          or cases.case_type ~* 'implant'
+          or cases.case_type ~* 'denture'
+        )
         and (
           ${openOnly} = false
           or (
@@ -513,7 +572,15 @@ export async function listCases(userId: string, filters: { q?: string; status?: 
       const clinic = row.clinic_name && row.dentist_name
         ? { dentistName: row.dentist_name, clinicName: row.clinic_name, email: "", phone: "", billingNotes: "" }
         : null;
-      return { ...caseViewForActor(actor, production, clinic), trackerDue: row.tracker_due };
+      return {
+        ...caseViewForActor(actor, production, clinic),
+        trackerDue: row.tracker_due,
+        crownStartedAt: row.crown_started_at?.toISOString() ?? null,
+        pourStartedAt: row.pour_started_at?.toISOString() ?? null,
+        pourFinishedAt: row.pour_finished_at?.toISOString() ?? null,
+        intakeText: `${row.case_type} ${row.prescription}`,
+        trackerIntake: row.tracker_intake,
+      };
     });
     return { ok: true as const, rows: views, total: count?.total ?? 0, page, openOnly, actor };
   });
@@ -547,13 +614,14 @@ export async function getCase(userId: string, caseId: string) {
       missing_information: string;
       historical: boolean;
       tracker_status: string;
+      tracker_intake: string;
       version: number;
     }[]>`
       select id, case_number, dentist_code, patient_name, pan_number, case_type, restoration_type, prescription,
              required_records, special_handling, received_at, production_ready_at, requested_delivery_at,
              projected_completion_at, priority::text as priority, rush, overall_status::text as overall_status,
              dispatch_status::text as dispatch_status, deadline_indicator::text as deadline_indicator,
-             schedule_feasible, schedule_note, hold_reason, missing_information, historical, tracker_status, version
+             schedule_feasible, schedule_note, hold_reason, missing_information, historical, tracker_status, tracker_intake, version
       from cases where id = ${caseId}
     `;
     if (!row) return null;
@@ -640,6 +708,7 @@ export async function getCase(userId: string, caseId: string) {
       units,
       tasks,
       events,
+      trackerIntake: row.tracker_intake,
       version: row.version,
     };
   });

@@ -16,7 +16,7 @@ export default async function DepartmentPage() {
           <tbody>
             {queue.tasks.map((task) => (
               <tr key={task.id}>
-                <td data-label="Case">{task.case_number}<br />{task.dentist_code} · {task.patient_name}</td>
+                <td data-label="Case">{task.case_number}<br />{task.patient_name}</td>
                 <td data-label="Task">{task.title}<br />{task.department_name}</td>
                 <td data-label="Due">{formatStamp(task.labor_due_at)}</td>
                 <td data-label="Status"><StatusPill value={task.task_status} kind="task" /></td>

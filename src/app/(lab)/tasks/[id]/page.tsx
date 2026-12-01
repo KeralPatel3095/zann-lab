@@ -19,7 +19,7 @@ export default async function TaskPage({ params, searchParams }: { params: Promi
       {query.notice ? <p className="rounded-md bg-amber-50 p-3 text-sm">{query.notice}</p> : null}
       <header>
         <h1 className="text-2xl font-semibold">{task.title}</h1>
-        <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-zinc-600">{detail.case.case_number} · {detail.case.dentist_code} · {detail.case.patient_name} · <PanMark value={detail.case.pan_number} status={detail.case.overall_status} /></p>
+        <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-zinc-600">{detail.case.case_number} · {detail.case.patient_name} · <PanMark value={detail.case.pan_number} status={detail.case.overall_status} /></p>
         <div className="mt-2 flex gap-2"><StatusPill value={task.task_status} kind="task" /><span className="text-sm">Due {formatStamp(task.labor_due_at)}</span></div>
       </header>
       <section className="rounded-xl border border-zinc-200 bg-white p-4 text-sm">

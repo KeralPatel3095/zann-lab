@@ -8,7 +8,7 @@ export const PRODUCT_OWNERS = {
 } as const;
 
 /**
- * Nightguard / sportsguard / bleaching / ortho → Negar
+ * Nightguard / sportsguard / bleaching / ortho / proform → Negar
  * Crown / bridge → Zoca
  * Denture / gold crown / implant → Ned
  */
@@ -27,6 +27,7 @@ export function ownerEmailForCaseType(caseType: string | null | undefined): stri
 }
 
 function exclusiveOwner(text: string): string | null {
+  if (/pro[\s-]*form/.test(text)) return PRODUCT_OWNERS.negar;
   if (/gold\s*crown/.test(text)) return PRODUCT_OWNERS.ned;
   if (/denture|partial|repair\s*\/?\s*reline|reline|flipper/.test(text)) return PRODUCT_OWNERS.ned;
 
@@ -61,16 +62,45 @@ export function benchRowClass(caseType: string | null | undefined) {
   return `bench-${benchTone(caseType)}`;
 }
 
-/** Admins see every product. Technicians see their routed products plus unrouted types. */
-export function canViewCaseType(actor: Pick<Actor, "email" | "role">, caseType: string | null | undefined) {
+/** Cases Ned works: dentures and implants. Repairs, flippers, and gold crowns stay off his lists. */
+export function caseOnNedCaseList(caseType: string | null | undefined) {
+  const text = (caseType ?? "").trim().toLowerCase();
+  if (!text) return false;
+  return /\bimplants?\b/.test(text) || /\bdentures?\b/.test(text);
+}
+
+/** Cases list for Zoca: crowns, bridges, and implants. Gold crowns stay with Ned. */
+export function caseOnZocaCaseList(caseType: string | null | undefined) {
+  const text = (caseType ?? "").trim().toLowerCase();
+  if (!text) return false;
+  if (/\bimplants?\b/.test(text)) return true;
+  if (/pro[\s-]*form/.test(text)) return false;
+  if (/gold\s*crown/.test(text)) return false;
+  return /crown_bridge|(^|[^a-z])bridge([^a-z]|$)|(^|[^a-z])crown([^a-z]|$)/.test(text);
+}
+
+/** Nightguards Stefan pours and articulates. Sports guards, bleach, and Proform stay with Negar. */
+export function caseIsNightguard(caseType: string | null | undefined) {
+  const text = (caseType ?? "").trim().toLowerCase();
+  return /night\s*guards?/.test(text) || /\bng\b/.test(text) || /ng\s*design/.test(text);
+}
+
+const STEFAN_EMAIL = "stefan.milisic@zann-lab.test";
+
+/** Admins see every product. Technicians see their routed products plus unrouted types. Stefan sees Impression cases only; pass intake to canViewCase. */
+export function canViewCaseType(actor: Pick<Actor, "email" | "role">, caseType: string | null | undefined, intake?: string | null) {
   if (actor.role !== "technician") return true;
+  const email = (actor.email ?? "").trim().toLowerCase();
+  if (email === STEFAN_EMAIL) return (intake ?? "").trim().toLowerCase() === "physical";
+  if (email === PRODUCT_OWNERS.ned) return caseOnNedCaseList(caseType);
   const owners = ownerEmailsForCaseType(caseType);
   if (owners.length === 0) return true;
-  return owners.includes((actor.email ?? "").trim().toLowerCase());
+  return owners.includes(email);
 }
 
 export const technicianDepartments: Record<string, string> = {
   [PRODUCT_OWNERS.negar]: "Nightguards and Sports Guards",
+  [STEFAN_EMAIL]: "Nightguards and Sports Guards",
   [PRODUCT_OWNERS.zoca]: "Crowns and Bridges",
   [PRODUCT_OWNERS.ned]: "Dentures, Partials, and Repairs",
 };

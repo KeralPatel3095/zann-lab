@@ -234,6 +234,15 @@ tbody tr.bench-other:hover { background: #efe7dc; }
   border-color: #b7dfc4;
 }
 
+.crown-new {
+  margin-left: 0.4rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #8a5a12;
+}
+
 .lab-btn.lab-btn-finish {
   background: #2f5f6b;
   border-color: #2f5f6b;

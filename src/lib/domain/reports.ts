@@ -17,6 +17,7 @@ export type FinishTodayCase = {
   overall_status: string;
   tracker_status: string;
   tracker_due: string;
+  tracker_intake: string;
   dentist_code: string;
   clinic_name: string | null;
 };
@@ -38,10 +39,11 @@ export async function todayBoard(userId: string) {
       overall_status: string;
       tracker_status: string;
       tracker_due: string;
+      tracker_intake: string;
       dentist_code: string;
     }[]>`
       select id, case_number, patient_name, pan_number, case_type, requested_delivery_at,
-             overall_status::text as overall_status, tracker_status, tracker_due, dentist_code
+             overall_status::text as overall_status, tracker_status, tracker_due, tracker_intake, dentist_code
       from cases
       where overall_status = 'in_production'
         and not historical
@@ -53,7 +55,7 @@ export async function todayBoard(userId: string) {
     `;
     const now = DateTime.now().setZone(LAB_ZONE);
     const weekdayWeek = finishWeek.filter((row) => {
-      if (!canViewCaseType(actor, row.case_type)) return false;
+      if (!canViewCaseType(actor, row.case_type, row.tracker_intake)) return false;
       if (!row.requested_delivery_at) return false;
       const opDue = operationalDueAt(row.requested_delivery_at, row.dentist_code);
       if (!opDue) return false;
@@ -78,16 +80,16 @@ export async function todayBoard(userId: string) {
       group by task_status
     `;
     const stillOpen = await loadStillOpen(tx, actor, now);
-    const openRows = await tx<{ case_type: string; overall_status: string; total: number }[]>`
-      select case_type, overall_status::text as overall_status, count(*)::int as total
+    const openRows = await tx<{ case_type: string; tracker_intake: string; overall_status: string; total: number }[]>`
+      select case_type, tracker_intake, overall_status::text as overall_status, count(*)::int as total
       from cases
       where not historical
         and not app.case_is_bench_finished(id)
         and lower(btrim(tracker_status)) not in ('delivered', 'invoice', 'scheduled', 'picked up', 'picked-up')
         and overall_status in ('in_production', 'ready_for_dispatch', 'on_hold')
-      group by case_type, overall_status
+      group by case_type, tracker_intake, overall_status
     `;
-    const visible = openRows.filter((row) => canViewCaseType(actor, row.case_type));
+    const visible = openRows.filter((row) => canViewCaseType(actor, row.case_type, row.tracker_intake));
     const inLab = visible.filter((row) => row.overall_status === "in_production").reduce((sum, row) => sum + row.total, 0);
     const readyToPack = visible.filter((row) => row.overall_status === "ready_for_dispatch").reduce((sum, row) => sum + row.total, 0);
     const onHold = visible.filter((row) => row.overall_status === "on_hold").reduce((sum, row) => sum + row.total, 0);
@@ -112,10 +114,11 @@ export async function dashboard(userId: string) {
       overall_status: string;
       tracker_status: string;
       tracker_due: string;
+      tracker_intake: string;
       dentist_code: string;
     }[]>`
       select id, case_number, patient_name, pan_number, case_type, requested_delivery_at,
-             overall_status::text as overall_status, tracker_status, tracker_due, dentist_code
+             overall_status::text as overall_status, tracker_status, tracker_due, tracker_intake, dentist_code
       from cases
       where overall_status = 'in_production'
         and not historical
@@ -127,7 +130,7 @@ export async function dashboard(userId: string) {
     `;
     const now = DateTime.now().setZone(LAB_ZONE);
     const finishWeek = finishWeekRows.filter((row) => {
-      if (!canViewCaseType(actor, row.case_type)) return false;
+      if (!canViewCaseType(actor, row.case_type, row.tracker_intake)) return false;
       if (!row.requested_delivery_at) return false;
       const opDue = operationalDueAt(row.requested_delivery_at, row.dentist_code);
       if (!opDue) return false;
@@ -275,7 +278,7 @@ async function loadStillOpen(
   const rows = await tx<FinishTodayCase[]>`
     select c.id, c.case_number, c.patient_name, c.pan_number, c.case_type,
            c.requested_delivery_at, c.received_at, c.overall_status::text as overall_status,
-           c.tracker_status, c.tracker_due, c.dentist_code,
+           c.tracker_status, c.tracker_due, c.tracker_intake, c.dentist_code,
            a.clinic_name
     from cases c
     left join case_clinic_links l on l.case_id = c.id
@@ -316,7 +319,7 @@ async function loadFinishToday(tx: Tx, actor: { email: string; role: import("../
   const rows = await tx<FinishTodayCase[]>`
     select c.id, c.case_number, c.patient_name, c.pan_number, c.case_type,
            c.requested_delivery_at, c.received_at, c.overall_status::text as overall_status,
-           c.tracker_status, c.tracker_due, c.dentist_code,
+           c.tracker_status, c.tracker_due, c.tracker_intake, c.dentist_code,
            a.clinic_name
     from cases c
     left join case_clinic_links l on l.case_id = c.id
@@ -330,7 +333,7 @@ async function loadFinishToday(tx: Tx, actor: { email: string; role: import("../
     order by (c.requested_delivery_at at time zone ${zone})::date nulls last, c.case_number
   `;
   return rows
-    .filter((row) => canViewCaseType(actor, row.case_type))
+    .filter((row) => canViewCaseType(actor, row.case_type, row.tracker_intake))
     .filter((row) =>
       belongsOnFinishToday({
         dueAt: row.requested_delivery_at,
@@ -356,11 +359,12 @@ export async function listCasesDueBetween(userId: string, start: string, end: st
       overall_status: string;
       tracker_status: string;
       tracker_due: string;
+      tracker_intake: string;
       dentist_code: string;
       clinic_name: string | null;
     }[]>`
       select c.id, c.case_number, c.patient_name, c.pan_number, c.case_type, c.requested_delivery_at, c.received_at,
-             c.overall_status::text as overall_status, c.tracker_status, c.tracker_due, c.dentist_code, a.clinic_name
+             c.overall_status::text as overall_status, c.tracker_status, c.tracker_due, c.tracker_intake, c.dentist_code, a.clinic_name
       from cases c
       left join case_clinic_links l on l.case_id = c.id
       left join clinic_accounts a on a.id = l.clinic_account_id
@@ -373,7 +377,7 @@ export async function listCasesDueBetween(userId: string, start: string, end: st
       order by (c.requested_delivery_at at time zone ${LAB_ZONE})::date, c.case_number
     `;
     return rows
-      .filter((row) => canViewCaseType(actor, row.case_type))
+      .filter((row) => canViewCaseType(actor, row.case_type, row.tracker_intake))
       .map((row) => ({ ...row, clinic_name: showClinic ? row.clinic_name : null }));
   });
 }

@@ -11,6 +11,7 @@ export const labEmployees = [
   { fullName: "Zoca Bogdanovic", email: "zoca.bogdanovic@zann-lab.test", password: "ZocaBogdanovic@nov", role: "technician" as StaffRole, title: "Technician" },
   { fullName: "Parneet Kaur", email: "parneet.kaur@zann-lab.test", password: "ParneetKaur@sept", role: "administrator" as StaffRole, title: "Administrator" },
   { fullName: "Negar Ghasemi", email: "negar.ghasemi@zann-lab.test", password: "NegarGhasemi@sept", role: "technician" as StaffRole, title: "Technician" },
+  { fullName: "Stefan Milisic", email: "stefan.milisic@zann-lab.test", password: "StefanMilisic@nov", role: "technician" as StaffRole, title: "Technician" },
 ] as const;
 
 export async function seedLabEmployees() {

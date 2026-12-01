@@ -8,6 +8,7 @@ import { requireActorPage } from "@/lib/auth/current";
 import { listFinishToday } from "@/lib/domain/reports";
 import { canViewClinicIdentity } from "@/lib/privacy";
 import { dueSheetLabel, LAB_ZONE } from "@/lib/scheduling/calendar";
+import { intakeLabel } from "@/lib/crown-board";
 import { benchRowClass } from "@/lib/product-routing";
 
 export default async function DueTomorrowPage({ searchParams }: { searchParams: Promise<{ notice?: string }> }) {
@@ -36,6 +37,7 @@ export default async function DueTomorrowPage({ searchParams }: { searchParams: 
               <th>Patient</th>
               <th>PAN</th>
               <th>Type</th>
+              <th>Digital / Impression</th>
               <th>Due</th>
               <th>Status</th>
               {finishOwn ? <th></th> : null}
@@ -49,6 +51,7 @@ export default async function DueTomorrowPage({ searchParams }: { searchParams: 
                 <td data-label="Patient">{row.patient_name}</td>
                 <td data-label="PAN"><PanMark value={row.pan_number} status={row.overall_status} /></td>
                 <td data-label="Type"><ProductMark name={row.case_type} /></td>
+                <td data-label="Digital / Impression">{intakeLabel(row.tracker_intake)}</td>
                 <td data-label="Due">{dueSheetLabel(row.tracker_due, row.requested_delivery_at)}</td>
                 <td data-label="Status"><StatusPill value={row.overall_status} trackerStatus={row.tracker_status} /></td>
                 {finishOwn ? (

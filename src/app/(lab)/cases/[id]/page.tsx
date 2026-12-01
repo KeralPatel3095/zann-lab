@@ -6,9 +6,11 @@ import { StatusPill } from "@/components/status-pill";
 import { SubmitButton } from "@/components/submit-button";
 import { requireActorPage } from "@/lib/auth/current";
 import { benchFinishForCase } from "@/lib/domain/bench-finish";
+import { crownProgress } from "@/lib/domain/crown-production";
 import { getCase } from "@/lib/domain/cases";
 import { formatStamp } from "@/lib/format";
 import { canViewClinicIdentity } from "@/lib/privacy";
+import { caseIsZocaProduct, crownDayLabel, crownSchedule, crownStepLabels, intakeLabel, shownCrownStep } from "@/lib/crown-board";
 import { deliveryAction, dispatchAction, holdCaseAction, missingInfoAction, releaseCaseAction, resumeCaseAction } from "@/server/actions";
 
 export default async function CasePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ notice?: string }> }) {
@@ -19,6 +21,8 @@ export default async function CasePage({ params, searchParams }: { params: Promi
   if (!detail) return <p>Case not found.</p>;
   const record = detail.case;
   const bench = await benchFinishForCase(actor.id, id);
+  const crown = caseIsZocaProduct(record.caseType) ? await crownProgress(actor.id, id) : null;
+  const crownPlan = caseIsZocaProduct(record.caseType) ? crownSchedule(record.receivedAt) : null;
   const showFinish = canMarkBenchFinish(actor) && caseIsNegarProduct(record.caseType) && record.overallStatus === "in_production" && !record.historical && !bench;
   const desk = true;
   return (
@@ -27,7 +31,7 @@ export default async function CasePage({ params, searchParams }: { params: Promi
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold">{record.caseNumber}</h1>
-          <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-zinc-600">{record.patientName} · {record.dentistCode} · <PanMark value={record.panNumber} status={record.overallStatus} /></p>
+          <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-zinc-600">{record.patientName}{canViewClinicIdentity(actor) ? ` · ${record.dentistCode}` : ""} · <PanMark value={record.panNumber} status={record.overallStatus} /></p>
         </div>
         <div className="flex gap-2">
           <StatusPill value={record.overallStatus} trackerStatus={record.trackerStatus} />
@@ -35,6 +39,16 @@ export default async function CasePage({ params, searchParams }: { params: Promi
         </div>
       </header>
       {bench ? <p className="rounded-md border border-teal-200 bg-teal-50 p-3 text-sm">Finished by {bench.technician_name} on {formatStamp(bench.finished_at)}.</p> : null}
+      {crownPlan ? (
+        <p className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm">
+          {crown ? (
+            <>Crown step: {crownStepLabels[shownCrownStep(crown.step, record.trackerStatus)]}. </>
+          ) : (
+            <><span className="crown-new">(new)</span> Not started. </>
+          )}
+          Design {crownDayLabel(crownPlan.design)}. Finish {crownDayLabel(crownPlan.due)}. <Link className="text-teal-800" href="/crowns">Steps</Link>
+        </p>
+      ) : null}
       {showFinish ? (
         <section className="rounded-xl border border-zinc-200 bg-white p-4">
           <h2 className="font-semibold">Finish this case</h2>
@@ -44,6 +58,7 @@ export default async function CasePage({ params, searchParams }: { params: Promi
       {record.scheduleNote ? <p className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm">{record.scheduleNote}</p> : null}
       <section className="grid gap-2 rounded-xl border border-zinc-200 bg-white p-4 md:grid-cols-3">
         <p className="flex items-center gap-2">Type: <ProductMark name={record.caseType} /></p>
+        <p>Digital / Impression: {intakeLabel(detail.trackerIntake)}</p>
         <p>Received: {formatStamp(record.receivedAt)}</p>
         <p>Requested delivery: {formatStamp(record.requestedDeliveryAt)}</p>
         <p>Projected completion: {formatStamp(record.projectedCompletionAt)}</p>

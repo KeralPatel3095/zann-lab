@@ -8,6 +8,10 @@ import { signSession } from "@/lib/auth/session";
 import { changeOwnPassword, createStaff, saveDepartment, saveHoliday, setStaffActive, setStaffPassword, updateSetting, updateStage } from "@/lib/domain/admin";
 import { safeReturnPath, withNotice } from "@/lib/bench-board";
 import { finishBenchCase, undoBenchFinish } from "@/lib/domain/bench-finish";
+import { advanceCrownCase, startCrownCase } from "@/lib/domain/crown-production";
+import { finishPourCase, markPourStep, startPourCase } from "@/lib/domain/pour-times";
+import type { PourEdge, PourStepKey } from "@/lib/pour-board";
+import type { CrownPath } from "@/lib/crown-board";
 import { addDailyItem, removeDailyItem, saveDailyNote } from "@/lib/domain/daily-production";
 import { changeDeliveryDate, createCase, holdCase, recordDispatch, recordMissingInformation, releaseCase, resumeCase, type CaseInput } from "@/lib/domain/cases";
 import { assignTask, recordQuality, transitionTask } from "@/lib/domain/tasks";
@@ -128,6 +132,58 @@ export async function finishCaseAction(formData: FormData) {
   const result = await finishBenchCase(id, caseId);
   if (!result.ok) redirect(withNotice(back, result.message));
   redirect(withNotice("/", "Case finished. Added in You finished today."));
+}
+
+export async function startCrownAction(formData: FormData) {
+  const id = await actorId();
+  const caseId = text(formData, "case_id");
+  const rawPath = text(formData, "path");
+  const path = rawPath === "digital" || rawPath === "physical" ? rawPath : "";
+  const back = safeReturnPath(text(formData, "return_to"), "/crowns");
+  const result = await startCrownCase(id, caseId, path);
+  if (!result.ok) redirect(withNotice(back, result.message));
+  const notice = back === "/cases"
+    ? "Case started."
+    : path === "physical"
+      ? "Started. Pour the model, then scan it."
+      : "Started. Design it on the second working day.";
+  redirect(withNotice(back, notice));
+}
+
+export async function startPourAction(formData: FormData) {
+  const id = await actorId();
+  const back = safeReturnPath(text(formData, "return_to"), "/nightguards");
+  const result = await startPourCase(id, text(formData, "case_id"));
+  if (!result.ok) redirect(withNotice(back, result.message));
+  redirect(withNotice(back, "Start time written."));
+}
+
+export async function finishPourAction(formData: FormData) {
+  const id = await actorId();
+  const back = safeReturnPath(text(formData, "return_to"), "/nightguards");
+  const result = await finishPourCase(id, text(formData, "case_id"));
+  if (!result.ok) redirect(withNotice(back, result.message));
+  redirect(withNotice(back, "Finish time written."));
+}
+
+export async function pourStepAction(formData: FormData) {
+  const id = await actorId();
+  const back = safeReturnPath(text(formData, "return_to"), "/nightguards");
+  const step = text(formData, "step");
+  const edge = text(formData, "edge");
+  if ((step !== "pouring" && step !== "articulation" && step !== "scan") || (edge !== "start" && edge !== "finish")) {
+    redirect(withNotice(back, "That step is not available."));
+  }
+  const result = await markPourStep(id, text(formData, "case_id"), step as PourStepKey, edge as PourEdge);
+  if (!result.ok) redirect(withNotice(back, result.message));
+  redirect(withNotice(back, edge === "start" ? "Start time written." : "Finish time written."));
+}
+
+export async function advanceCrownAction(formData: FormData) {
+  const id = await actorId();
+  const result = await advanceCrownCase(id, text(formData, "case_id"));
+  if (!result.ok) redirect(withNotice("/crowns", result.message));
+  redirect("/crowns");
 }
 
 export async function undoFinishCaseAction(formData: FormData) {

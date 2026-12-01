@@ -248,12 +248,12 @@ async function writeCase(
         insert into cases (
           case_number, dentist_code, patient_name, pan_number, case_type, restoration_type, prescription,
           received_at, requested_delivery_at, priority, rush, overall_status, dispatch_status, deadline_indicator,
-          historical, hold_reason, schedule_note, tracker_status, tracker_due, tracker_fingerprint, created_by
+          historical, hold_reason, schedule_note, tracker_status, tracker_due, tracker_intake, tracker_fingerprint, created_by
         ) values (
           ${row.caseNumber}, ${code}, ${row.patientName}, ${row.panNumber}, ${row.caseType}, ${row.caseType}, ${row.notes},
           ${receivedToday}, ${delivery}, ${rush ? "rush" : "normal"}::priority_level, ${rush},
           ${overall}::case_status, ${dispatchState}::dispatch_state, ${mark}::deadline_indicator,
-          ${mapped.historical}, ${mapped.holdReason}, ${scheduleNote}, ${row.status.slice(0, 80)}, ${row.dueRaw.slice(0, 160)}, ${row.fingerprint}, ${userId}
+          ${mapped.historical}, ${mapped.holdReason}, ${scheduleNote}, ${row.status.slice(0, 80)}, ${row.dueRaw.slice(0, 160)}, ${row.intake}, ${row.fingerprint}, ${userId}
         )
         returning id
       `;
@@ -267,7 +267,7 @@ async function writeCase(
           case_type = ${row.caseType},
           restoration_type = ${row.caseType},
           prescription = ${row.notes},
-          requested_delivery_at = ${delivery},
+          requested_delivery_at = coalesce(${delivery}, requested_delivery_at),
           priority = ${rush ? "rush" : "normal"}::priority_level,
           rush = ${rush},
           overall_status = ${overall}::case_status,
@@ -278,6 +278,7 @@ async function writeCase(
           schedule_note = ${scheduleNote},
           tracker_status = ${row.status.slice(0, 80)},
           tracker_due = ${row.dueRaw.slice(0, 160)},
+          tracker_intake = ${row.intake},
           tracker_fingerprint = ${row.fingerprint},
           version = version + 1
         where id = ${caseId}

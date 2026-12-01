@@ -3,6 +3,7 @@ import { DateTime } from "luxon";
 import { LAB_ZONE } from "../scheduling/calendar";
 import { classifyImportRow, mapRow, suggestMapping, type ImportField } from "../import/rows";
 import { exportColumnsFor } from "../privacy";
+import { caseOnNedCaseList, PRODUCT_OWNERS } from "../product-routing";
 import { createCase, type CaseInput } from "./cases";
 import { fail, hasBackendAccess, runAs, type ActionResult } from "./common";
 
@@ -135,6 +136,9 @@ export async function exportCases(userId: string, format: "xlsx" | "csv") {
     order by created_at desc
     limit 5000
   `);
+  const visibleRows = actor.email.trim().toLowerCase() === PRODUCT_OWNERS.ned
+    ? rows.filter((row) => caseOnNedCaseList(row.case_type))
+    : rows;
   const clinicByCase = columns.includes("dentist_name")
     ? await runAs(userId, async (tx) => tx<{ case_number: string; dentist_name: string; clinic_name: string; email: string; phone: string }[]>`
         select c.case_number, a.dentist_name, a.clinic_name, a.email, a.phone
@@ -147,7 +151,7 @@ export async function exportCases(userId: string, format: "xlsx" | "csv") {
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet("Cases");
   sheet.addRow([...columns]);
-  for (const row of rows) {
+  for (const row of visibleRows) {
     const clinic = clinics.get(row.case_number);
     const record: Record<string, string> = {
       case_number: row.case_number,
