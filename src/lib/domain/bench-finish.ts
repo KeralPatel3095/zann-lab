@@ -1,5 +1,5 @@
 import { DateTime } from "luxon";
-import { canMarkBenchFinish, canSeeFinishedBoard, canSeeProductionReport, caseIsNegarProduct } from "../bench-board";
+import { canMarkBenchFinish, canSeeFinishedBoard, canSeeProductionReport } from "../bench-board";
 import { PRODUCT_OWNERS } from "../product-routing";
 import { canViewClinicIdentity } from "../privacy";
 import { LAB_ZONE } from "../scheduling/calendar";
@@ -50,13 +50,12 @@ export async function finishBenchCase(userId: string, caseId: string): Promise<A
   try {
     return await runAs(userId, async (tx, actor) => {
       if (!canMarkBenchFinish(actor)) return { ok: false, message: "Only Negar can finish a case from the bench." };
-      const [row] = await tx<{ id: string; case_type: string; overall_status: string; historical: boolean }[]>`
-        select id, case_type, overall_status::text as overall_status, historical
+      const [row] = await tx<{ id: string; overall_status: string; historical: boolean }[]>`
+        select id, overall_status::text as overall_status, historical
         from cases
         where id = ${caseId}
       `;
       if (!row) return { ok: false, message: "Case not found." };
-      if (!caseIsNegarProduct(row.case_type)) return { ok: false, message: "This case is not on Negar's bench." };
       if (row.historical || row.overall_status !== "in_production") {
         return { ok: false, message: "Only a case that is still in the lab can be finished." };
       }

@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { caseIsNegarProduct } from "@/lib/bench-board";
 import { FinishCaseButton } from "@/components/finish-case-button";
 import { PanMark, ProductMark } from "@/components/case-marks";
 import { StatusPill } from "@/components/status-pill";
@@ -54,7 +53,7 @@ export function OpenCaseTable({
             <td data-label="Status"><StatusPill value={row.overall_status} trackerStatus={row.tracker_status} /></td>
             {finishReturnTo ? (
               <td data-label="Finish">
-                {row.overall_status === "in_production" && caseIsNegarProduct(row.case_type) ? (
+                {row.overall_status === "in_production" ? (
                   <FinishCaseButton caseId={row.id} returnTo={finishReturnTo} />
                 ) : null}
               </td>

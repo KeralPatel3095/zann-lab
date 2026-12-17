@@ -1,6 +1,6 @@
 import { DateTime } from "luxon";
 import { beforeAll, describe, expect, it } from "vitest";
-import { canMarkBenchFinish, canSeeFinishedBoard, canSeeProductionReport, caseIsNegarProduct, safeReturnPath } from "../src/lib/bench-board";
+import { canMarkBenchFinish, canSeeFinishedBoard, canSeeProductionReport, safeReturnPath } from "../src/lib/bench-board";
 import { getSql } from "../src/lib/db/sql";
 import { finishBenchCase, listFinishedBoard, listMyFinishesToday, productionReport, undoBenchFinish } from "../src/lib/domain/bench-finish";
 import { listFinishToday } from "../src/lib/domain/reports";
@@ -8,15 +8,10 @@ import { PRODUCT_OWNERS } from "../src/lib/product-routing";
 import { LAB_ZONE } from "../src/lib/scheduling/calendar";
 
 describe("bench finish access", () => {
-  it("lets only Negar finish, and only her products", () => {
+  it("lets only Negar finish a case", () => {
     expect(canMarkBenchFinish({ email: PRODUCT_OWNERS.negar })).toBe(true);
     expect(canMarkBenchFinish({ email: PRODUCT_OWNERS.zoca })).toBe(false);
     expect(canMarkBenchFinish({ email: "ana.bogdanovic@zann-lab.test" })).toBe(false);
-    expect(caseIsNegarProduct("Nightguard")).toBe(true);
-    expect(caseIsNegarProduct("Sports Mouthguards")).toBe(true);
-    expect(caseIsNegarProduct("Crown")).toBe(false);
-    expect(caseIsNegarProduct("Denture")).toBe(false);
-    expect(caseIsNegarProduct("")).toBe(false);
   });
 
   it("gives the finished board and the daily report to Ana, Keral, and Parneet", () => {
@@ -54,26 +49,26 @@ describe("bench finish records", () => {
     await sql`select 1`;
   });
 
-  it("records Negar's nightguard once and keeps a crown off her count", async () => {
+  it("records Negar's finish once for any case type", async () => {
     const finished = await finishBenchCase(negar, nightguard);
     expect(finished.ok).toBe(true);
     const again = await finishBenchCase(negar, nightguard);
     expect(again.ok).toBe(false);
-    const wrongBench = await finishBenchCase(negar, crown);
-    expect(wrongBench.ok).toBe(false);
+    const crownFinish = await finishBenchCase(negar, crown);
+    expect(crownFinish.ok).toBe(true);
     const otherTech = await finishBenchCase(zoca, crown);
     expect(otherTech.ok).toBe(false);
 
     const board = await listFinishedBoard(ana);
     expect(board?.map((row) => row.id)).toContain(nightguard);
-    expect(board?.map((row) => row.id)).not.toContain(crown);
+    expect(board?.map((row) => row.id)).toContain(crown);
     expect(board?.every((row) => row.technician_name === "Negar Ghasemi")).toBe(true);
 
     const report = await productionReport(ana);
     const today = DateTime.now().setZone(LAB_ZONE).toISODate();
     const todayRow = report?.days.find((day) => day.workDate === today);
     expect(todayRow?.cases.map((row) => row.id)).toContain(nightguard);
-    expect(todayRow?.cases.map((row) => row.id)).not.toContain(crown);
+    expect(todayRow?.cases.map((row) => row.id)).toContain(crown);
 
     const zocaBoard = await listFinishedBoard(zoca);
     expect(zocaBoard).toBeNull();
@@ -88,9 +83,12 @@ describe("bench finish records", () => {
     const undone = await undoBenchFinish(negar, nightguard);
     expect(undone.ok).toBe(true);
     expect((await undoBenchFinish(negar, nightguard)).ok).toBe(false);
+    const undoneCrown = await undoBenchFinish(negar, crown);
+    expect(undoneCrown.ok).toBe(true);
 
     const boardAfter = await listFinishedBoard(ana);
     expect(boardAfter?.map((row) => row.id)).not.toContain(nightguard);
+    expect(boardAfter?.map((row) => row.id)).not.toContain(crown);
     const mine = await listMyFinishesToday(negar);
     expect(mine.map((row) => row.id)).not.toContain(nightguard);
     const openAgain = await listFinishToday(negar);

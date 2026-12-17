@@ -1,4 +1,4 @@
-import { PRODUCT_OWNERS, ownerEmailForCaseType } from "./product-routing";
+import { PRODUCT_OWNERS } from "./product-routing";
 
 /** Ana, Keral, and Parneet receive finished cases. Other technicians do not. */
 const finishedBoardEmails = new Set([
@@ -12,11 +12,6 @@ const productionReportEmails = finishedBoardEmails;
 
 export function canMarkBenchFinish(actor: { email: string }) {
   return (actor.email ?? "").trim().toLowerCase() === PRODUCT_OWNERS.negar;
-}
-
-/** Only Negar's product family. Crowns, dentures, and unrouted types stay off this action. */
-export function caseIsNegarProduct(caseType: string | null | undefined) {
-  return ownerEmailForCaseType(caseType) === PRODUCT_OWNERS.negar;
 }
 
 export function canSeeFinishedBoard(actor: { email: string }) {

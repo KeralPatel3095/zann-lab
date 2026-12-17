@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { DateTime } from "luxon";
-import { canMarkBenchFinish, canSeeFinishedBoard, caseIsNegarProduct } from "@/lib/bench-board";
+import { canMarkBenchFinish, canSeeFinishedBoard } from "@/lib/bench-board";
 import { PanMark, ProductMark, BenchLegend } from "@/components/case-marks";
 import { FinishCaseButton } from "@/components/finish-case-button";
 import { FinishNotice } from "@/components/finish-notice";
@@ -105,7 +105,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                     <td data-label="Status"><StatusPill value={row.overall_status} trackerStatus={row.tracker_status} /></td>
                     {finishOwn ? (
                       <td data-label="Finish">
-                        {caseIsNegarProduct(row.case_type) ? <FinishCaseButton caseId={row.id} returnTo="/" /> : null}
+                        <FinishCaseButton caseId={row.id} returnTo="/" />
                       </td>
                     ) : null}
                   </tr>

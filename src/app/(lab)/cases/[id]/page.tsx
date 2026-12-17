@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { canMarkBenchFinish, caseIsNegarProduct } from "@/lib/bench-board";
+import { canMarkBenchFinish } from "@/lib/bench-board";
 import { PanMark, ProductMark } from "@/components/case-marks";
 import { FinishCaseButton } from "@/components/finish-case-button";
 import { StatusPill } from "@/components/status-pill";
@@ -26,7 +26,7 @@ export default async function CasePage({ params, searchParams }: { params: Promi
   const crown = caseIsZocaProduct(record.caseType) ? await crownProgress(actor.id, id) : null;
   const scanClock = sheetIntakePath(detail.trackerIntake) === "physical" ? (await pourClocksForCases(actor.id, [id])).get(id) : null;
   const crownPlan = caseIsZocaProduct(record.caseType) ? crownSchedule(record.receivedAt) : null;
-  const showFinish = canMarkBenchFinish(actor) && caseIsNegarProduct(record.caseType) && record.overallStatus === "in_production" && !record.historical && !bench;
+  const showFinish = canMarkBenchFinish(actor) && record.overallStatus === "in_production" && !record.historical && !bench;
   const desk = true;
   return (
     <div className="grid gap-4">
